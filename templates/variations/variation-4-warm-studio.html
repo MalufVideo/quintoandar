@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Show — Warm Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════
+   VARIATION 4: WARM STUDIO — Warm, Editorial, Organic
+   ═══════════════════════════════════════════ */
+:root {
+  --bg: #111111;
+  --bg-2: #1a1a1a;
+  --surface: #202020;
+  --surface-2: #282828;
+  --amber: #F59E0B;
+  --amber-glow: rgba(245,158,11,0.2);
+  --orange: #F97316;
+  --rose: #F43F5E;
+  --green: #22C55E;
+  --text: #FAFAFA;
+  --text-muted: #A3A3A3;
+  --text-dim: #525252;
+  --border: rgba(255,255,255,0.06);
+  --radius: 14px;
+  --radius-sm: 8px;
+  --font: 'DM Sans', -apple-system, sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: var(--font);
+  color: var(--text);
+  min-height: 100vh;
+  background: var(--bg);
+  overflow-x: hidden;
+}
+
+/* Subtle warm gradient overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at 30% 0%, rgba(245,158,11,0.04) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── HEADER ── */
+#header {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 36px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+#header h1 {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.3px;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.connection-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 500;
+}
+
+.connection-badge .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+}
+
+/* ── LED WALL ── */
+#led-wall {
+  position: relative;
+  z-index: 10;
+  padding: 28px 36px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.wall-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.wall-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+}
+
+#canvas-wrapper {
+  display: flex;
+  gap: 6px;
+  background: #0a0a0a;
+  padding: 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+.pod-display {
+  flex: 1;
+  min-width: 0;
+  height: 170px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  position: relative;
+  transition: all 0.25s ease;
+  overflow: hidden;
+}
+
+.pod-display::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.pod-display:hover::before { opacity: 1; }
+.pod-display:hover { transform: translateY(-2px); }
+
+.pod-display.state-0 {
+  background: linear-gradient(160deg, rgba(34,197,94,0.12) 0%, rgba(34,197,94,0.04) 100%);
+  border-color: rgba(34,197,94,0.15);
+}
+.pod-display.state-0::before { background: radial-gradient(ellipse at 50% 30%, rgba(34,197,94,0.08) 0%, transparent 70%); }
+.pod-display.state-1 {
+  background: linear-gradient(160deg, rgba(0,217,255,0.10) 0%, rgba(0,217,255,0.03) 100%);
+  border-color: rgba(0,217,255,0.12);
+}
+.pod-display.state-2 {
+  background: linear-gradient(160deg, rgba(255,230,0,0.08) 0%, rgba(255,230,0,0.02) 100%);
+  border-color: rgba(255,230,0,0.10);
+}
+.pod-display.state-3 {
+  background: linear-gradient(160deg, rgba(249,115,22,0.10) 0%, rgba(249,115,22,0.03) 100%);
+  border-color: rgba(249,115,22,0.12);
+}
+.pod-display.state-4 {
+  background: linear-gradient(160deg, rgba(244,63,94,0.12) 0%, rgba(244,63,94,0.04) 100%);
+  border-color: rgba(244,63,94,0.15);
+}
+.pod-display.state-4::before { background: radial-gradient(ellipse at 50% 30%, rgba(244,63,94,0.08) 0%, transparent 70%); }
+
+.pod-emoji {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0,0,0,0.4));
+  transition: transform 0.2s ease;
+  position: relative;
+  z-index: 1;
+}
+
+.pod-num {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-dim);
+  letter-spacing: 0.5px;
+  position: relative;
+  z-index: 1;
+}
+
+/* ── CONTROL PANEL ── */
+#control-panel {
+  position: relative;
+  z-index: 10;
+  padding: 28px 36px;
+}
+
+#global-controls {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 28px;
+  align-items: center;
+}
+
+.btn-global {
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  border-radius: 50px;
+  padding: 10px 22px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-reset {
+  background: rgba(244,63,94,0.1);
+  color: var(--rose);
+  border: 1px solid rgba(244,63,94,0.2);
+}
+.btn-reset:hover { background: rgba(244,63,94,0.18); }
+
+.btn-happy {
+  background: var(--amber);
+  color: #000;
+}
+.btn-happy:hover { background: #FBB03B; box-shadow: 0 4px 16px var(--amber-glow); }
+
+.section-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+/* Pod Grid */
+#pods-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.pod-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  transition: all 0.2s ease;
+}
+
+.pod-card:hover {
+  background: var(--surface-2);
+  border-color: rgba(245,158,11,0.2);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+}
+
+.pod-card h3 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.pod-emoji-big {
+  text-align: center;
+  margin-bottom: 12px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pod-emoji-big img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.emoji-buttons {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+}
+
+.emoji-btn {
+  width: 38px;
+  height: 38px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  padding: 0;
+}
+
+.emoji-btn img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.emoji-btn:hover {
+  background: rgba(245,158,11,0.1);
+  border-color: rgba(245,158,11,0.3);
+  transform: scale(1.06);
+}
+
+.emoji-btn.active {
+  background: rgba(245,158,11,0.15);
+  border-color: var(--amber);
+  box-shadow: 0 0 10px var(--amber-glow);
+}
+
+.emoji-btn:active { transform: scale(0.92); }
+
+/* Color Controls */
+#color-controls {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+.controls-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.slider-group label {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+input[type=range] {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  outline: none;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 2px 6px var(--amber-glow);
+  cursor: pointer;
+  border: 2px solid rgba(255,255,255,0.15);
+}
+
+.slider-value {
+  font-size: 11px;
+  color: var(--text-muted);
+  min-width: 40px;
+  text-align: right;
+}
+
+.color-picker-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.color-picker-row label {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+input[type=color] {
+  width: 32px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  background: transparent;
+  padding: 2px;
+}
+
+@media (max-width: 768px) {
+  #pods-grid { grid-template-columns: repeat(2, 1fr); }
+  .controls-grid { grid-template-columns: repeat(2, 1fr); }
+  #header, #led-wall, #control-panel { padding-left: 20px; padding-right: 20px; }
+}
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>Game Show Control</h1>
+  <div class="header-right">
+    <div class="connection-badge">
+      <div class="dot"></div>
+      Live
+    </div>
+  </div>
+</div>
+
+<div id="led-wall">
+  <div class="wall-header">
+    <span class="wall-label">LED Wall — 8 Modules</span>
+  </div>
+  <div id="canvas-wrapper">
+    <div class="pod-display state-0" id="display-1">
+      <img class="pod-emoji" src="/static/uploads/emoji_0.svg" alt="M1">
+      <span class="pod-num">M1</span>
+    </div>
+    <div class="pod-display state-1" id="display-2">
+      <img class="pod-emoji" src="/static/uploads/emoji_1.svg" alt="M2">
+      <span class="pod-num">M2</span>
+    </div>
+    <div class="pod-display state-2" id="display-3">
+      <img class="pod-emoji" src="/static/uploads/emoji_2.svg" alt="M3">
+      <span class="pod-num">M3</span>
+    </div>
+    <div class="pod-display state-0" id="display-4">
+      <img class="pod-emoji" src="/static/uploads/emoji_0.svg" alt="M4">
+      <span class="pod-num">M4</span>
+    </div>
+    <div class="pod-display state-4" id="display-5">
+      <img class="pod-emoji" src="/static/uploads/emoji_4.svg" alt="M5">
+      <span class="pod-num">M5</span>
+    </div>
+    <div class="pod-display state-0" id="display-6">
+      <img class="pod-emoji" src="/static/uploads/emoji_0.svg" alt="M6">
+      <span class="pod-num">M6</span>
+    </div>
+    <div class="pod-display state-3" id="display-7">
+      <img class="pod-emoji" src="/static/uploads/emoji_3.svg" alt="M7">
+      <span class="pod-num">M7</span>
+    </div>
+    <div class="pod-display state-1" id="display-8">
+      <img class="pod-emoji" src="/static/uploads/emoji_1.svg" alt="M8">
+      <span class="pod-num">M8</span>
+    </div>
+  </div>
+</div>
+
+<div id="control-panel">
+  <div id="global-controls">
+    <button class="btn-global btn-reset">↺ Reset All</button>
+    <button class="btn-global btn-happy">★ All Happy</button>
+  </div>
+
+  <div class="section-label">Pod Controls</div>
+
+  <div id="pods-grid">
+    <div class="pod-card" id="card-1">
+      <h3>Módulo 1</h3>
+      <div class="pod-emoji-big"><img src="/static/uploads/emoji_0.svg" alt=""></div>
+      <div class="emoji-buttons">
+        <button class="emoji-btn active"><img src="/static/uploads/emoji_0.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_1.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_2.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_3.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_4.svg" alt=""></button>
+      </div>
+    </div>
+    <div class="pod-card" id="card-2">
+      <h3>Módulo 2</h3>
+      <div class="pod-emoji-big"><img src="/static/uploads/emoji_1.svg" alt=""></div>
+      <div class="emoji-buttons">
+        <button class="emoji-btn"><img src="/static/uploads/emoji_0.svg" alt=""></button>
+        <button class="emoji-btn active"><img src="/static/uploads/emoji_1.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_2.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_3.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_4.svg" alt=""></button>
+      </div>
+    </div>
+    <div class="pod-card" id="card-3">
+      <h3>Módulo 3</h3>
+      <div class="pod-emoji-big"><img src="/static/uploads/emoji_2.svg" alt=""></div>
+      <div class="emoji-buttons">
+        <button class="emoji-btn"><img src="/static/uploads/emoji_0.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_1.svg" alt=""></button>
+        <button class="emoji-btn active"><img src="/static/uploads/emoji_2.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_3.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_4.svg" alt=""></button>
+      </div>
+    </div>
+    <div class="pod-card" id="card-4">
+      <h3>Módulo 4</h3>
+      <div class="pod-emoji-big"><img src="/static/uploads/emoji_0.svg" alt=""></div>
+      <div class="emoji-buttons">
+        <button class="emoji-btn active"><img src="/static/uploads/emoji_0.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_1.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_2.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_3.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_4.svg" alt=""></button>
+      </div>
+    </div>
+    <div class="pod-card" id="card-5">
+      <h3>Módulo 5</h3>
+      <div class="pod-emoji-big"><img src="/static/uploads/emoji_4.svg" alt=""></div>
+      <div class="emoji-buttons">
+        <button class="emoji-btn"><img src="/static/uploads/emoji_0.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_1.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_2.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_3.svg" alt=""></button>
+        <button class="emoji-btn active"><img src="/static/uploads/emoji_4.svg" alt=""></button>
+      </div>
+    </div>
+    <div class="pod-card" id="card-6">
+      <h3>Módulo 6</h3>
+      <div class="pod-emoji-big"><img src="/static/uploads/emoji_0.svg" alt=""></div>
+      <div class="emoji-buttons">
+        <button class="emoji-btn active"><img src="/static/uploads/emoji_0.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_1.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_2.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_3.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_4.svg" alt=""></button>
+      </div>
+    </div>
+    <div class="pod-card" id="card-7">
+      <h3>Módulo 7</h3>
+      <div class="pod-emoji-big"><img src="/static/uploads/emoji_3.svg" alt=""></div>
+      <div class="emoji-buttons">
+        <button class="emoji-btn"><img src="/static/uploads/emoji_0.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_1.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_2.svg" alt=""></button>
+        <button class="emoji-btn active"><img src="/static/uploads/emoji_3.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_4.svg" alt=""></button>
+      </div>
+    </div>
+    <div class="pod-card" id="card-8">
+      <h3>Módulo 8</h3>
+      <div class="pod-emoji-big"><img src="/static/uploads/emoji_1.svg" alt=""></div>
+      <div class="emoji-buttons">
+        <button class="emoji-btn"><img src="/static/uploads/emoji_0.svg" alt=""></button>
+        <button class="emoji-btn active"><img src="/static/uploads/emoji_1.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_2.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_3.svg" alt=""></button>
+        <button class="emoji-btn"><img src="/static/uploads/emoji_4.svg" alt=""></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="color-controls">
+    <div class="section-label">Visual Controls</div>
+    <div class="controls-grid">
+      <div class="slider-group">
+        <label>Emoji Scale</label>
+        <div class="slider-row">
+          <input type="range" min="0.5" max="3.0" step="0.1" value="1.0">
+          <span class="slider-value">1.0×</span>
+        </div>
+        <label style="margin-top:8px">Y Position</label>
+        <div class="slider-row">
+          <input type="range" min="-100" max="100" value="0">
+          <span class="slider-value">0px</span>
+        </div>
+      </div>
+      <div class="slider-group">
+        <label>Brightness</label>
+        <div class="slider-row">
+          <input type="range" min="0" max="200" value="100">
+          <span class="slider-value">100%</span>
+        </div>
+        <label style="margin-top:8px">Saturation</label>
+        <div class="slider-row">
+          <input type="range" min="0" max="300" value="100">
+          <span class="slider-value">100%</span>
+        </div>
+      </div>
+      <div class="slider-group">
+        <label>Hue Rotation</label>
+        <div class="slider-row">
+          <input type="range" min="0" max="360" value="0">
+          <span class="slider-value">0°</span>
+        </div>
+        <div class="color-picker-row">
+          <label>Happy</label>
+          <input type="color" value="#27ae60">
+          <label>Sad</label>
+          <input type="color" value="#e74c3c">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

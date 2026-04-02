@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle do Game Quinto Andar</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.1/socket.io.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-1: #1a0533;
+    --bg-2: #0a1628;
+    --bg-3: #0d2137;
+    --glass-bg: rgba(255, 255, 255, 0.06);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-shadow: rgba(0, 0, 0, 0.3);
+    --accent: #7c5cff;
+    --accent-2: #ff6b9d;
+    --text: rgba(255, 255, 255, 0.92);
+    --text-muted: rgba(255, 255, 255, 0.45);
+    --text-dim: rgba(255, 255, 255, 0.28);
+    --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --emoji-scale: 1;
+    --emoji-y: 0px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    background: linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 50%, var(--bg-3) 100%);
+    position: relative;
+  }
+
+  body::before,
+  body::after {
+    content: "";
+    position: fixed;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::before {
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(124, 92, 255, 0.18) 0%, transparent 70%);
+    top: -200px;
+    right: -100px;
+  }
+
+  body::after {
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(255, 107, 157, 0.14) 0%, transparent 70%);
+    bottom: -150px;
+    left: -100px;
+  }
+
+  #header,
+  #led-wall,
+  #control-panel {
+    position: relative;
+    z-index: 10;
+  }
+
+  #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 36px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--glass-border);
+  }
+
+  #header h1 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .header-title {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .header-sub {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .live-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+  }
+
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
+    animation: livePulse 2s ease-in-out infinite;
+  }
+
+  @keyframes livePulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); opacity: 0.7; }
+  }
+
+  #led-wall {
+    padding: 28px 36px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--glass-border);
+  }
+
+  .wall-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    gap: 12px;
+  }
+
+  .wall-label,
+  .wall-count,
+  .section-label {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .wall-label,
+  .section-label { color: var(--text-muted); }
+  .wall-count { color: var(--text-dim); }
+
+  #canvas-wrapper {
+    --wall-gap: 8px;
+    --module-width: 168;
+    --module-height: 336;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px;
+    width: min(100%, 1440px);
+    margin: 0 auto;
+    background: rgba(0, 0, 0, 0.35);
+    padding: 8px;
+    border-radius: var(--radius);
+    border: 1px solid var(--glass-border);
+    filter: brightness(100%) saturate(100%) hue-rotate(0deg);
+  }
+
+  .pod-display {
+    width: 100%;
+    min-width: 0;
+    aspect-ratio: var(--module-width) / var(--module-height);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .pod-display:hover {
+    border-color: rgba(255, 255, 255, 0.18);
+    transform: translateY(-2px);
+  }
+
+  .emoji-stage,
+  .emoji-stage img {
+    transform: translateY(var(--emoji-y)) scale(var(--emoji-scale));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s ease;
+    position: relative;
+    z-index: 1;
+  }
+
+  .pod-display img {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.3));
+  }
+
+  .pod-display:hover .emoji-stage img,
+  .pod-display:hover .emoji-stage {
+    transform: translateY(var(--emoji-y)) scale(calc(var(--emoji-scale) * 1.08));
+  }
+
+  .pod-label {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    position: relative;
+    z-index: 1;
+  }
+
+  #control-panel {
+    padding: 18px 36px 34px;
+  }
+
+  .btn-global {
+    font-family: var(--font);
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 50px;
+    padding: 10px 22px;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-reset {
+    background: rgba(255, 107, 157, 0.15);
+    color: #ff6b9d;
+    border: 1px solid rgba(255, 107, 157, 0.25);
+  }
+
+  .btn-reset:hover {
+    background: rgba(255, 107, 157, 0.25);
+    box-shadow: 0 4px 16px rgba(255, 107, 157, 0.2);
+  }
+
+  #pods-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+
+  .pod-card,
+  #color-controls {
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+  }
+
+  .pod-card {
+    padding: 16px;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .pod-card:hover {
+    border-color: rgba(124, 92, 255, 0.3);
+    background: rgba(124, 92, 255, 0.08);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+    transform: translateY(-1px);
+  }
+
+  .pod-card h3 {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .emoji-buttons {
+    display: flex;
+    gap: 5px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .emoji-btn {
+    width: 38px;
+    height: 38px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 50%;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    padding: 0;
+  }
+
+  .emoji-btn img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+  }
+
+  .emoji-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    transform: scale(1.08);
+  }
+
+  .emoji-btn.active {
+    background: rgba(124, 92, 255, 0.25);
+    border-color: rgba(124, 92, 255, 0.6);
+    box-shadow: 0 0 12px rgba(124, 92, 255, 0.3);
+  }
+
+  .emoji-btn:active {
+    transform: scale(0.92);
+  }
+
+  #color-controls {
+    padding: 20px;
+  }
+
+  #simulator-controls {
+    margin-top: 16px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+
+  .simulator-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .simulator-note {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.4px;
+  }
+
+  #simulator-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .sim-pod {
+    text-align: center;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.03));
+    padding: 18px 14px 16px;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.10),
+      0 12px 30px rgba(0, 0, 0, 0.24);
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .sim-pod.flash {
+    animation: simPulse 0.35s ease-out;
+  }
+
+  .sim-pod button {
+    width: 108px;
+    height: 108px;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    position: relative;
+    color: rgba(255, 255, 255, 0.96);
+    font-family: var(--font);
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    background:
+      radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.18) 18%, rgba(255, 255, 255, 0.05) 40%, rgba(255, 255, 255, 0.02) 70%),
+      linear-gradient(180deg, rgba(34, 197, 94, 0.42) 0%, rgba(17, 24, 39, 0.88) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      inset 0 -12px 22px rgba(0, 0, 0, 0.34),
+      0 0 0 1px rgba(255, 255, 255, 0.10),
+      0 12px 24px rgba(0, 0, 0, 0.40),
+      0 0 24px rgba(34, 197, 94, 0.18);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    text-transform: uppercase;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .sim-pod button::before {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0));
+    pointer-events: none;
+  }
+
+  .sim-pod button::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.14);
+    pointer-events: none;
+  }
+
+  .sim-pod button:hover {
+    filter: brightness(1.08) saturate(1.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.38),
+      inset 0 -12px 22px rgba(0, 0, 0, 0.30),
+      0 0 0 1px rgba(255, 255, 255, 0.14),
+      0 14px 28px rgba(0, 0, 0, 0.42),
+      0 0 30px rgba(34, 197, 94, 0.24);
+  }
+
+  .sim-pod button:active {
+    transform: translateY(6px) scale(0.985);
+    filter: brightness(0.96);
+    box-shadow:
+      inset 0 2px 10px rgba(0, 0, 0, 0.38),
+      0 0 0 1px rgba(255, 255, 255, 0.10),
+      0 8px 16px rgba(0, 0, 0, 0.36),
+      0 0 18px rgba(34, 197, 94, 0.16);
+  }
+
+  .sim-pod button.is-hit {
+    filter: brightness(1.16) saturate(1.18);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      inset 0 -12px 22px rgba(0, 0, 0, 0.26),
+      0 0 0 1px rgba(255, 255, 255, 0.16),
+      0 16px 32px rgba(0, 0, 0, 0.42),
+      0 0 36px rgba(34, 197, 94, 0.42),
+      0 0 62px rgba(34, 197, 94, 0.22);
+  }
+
+  .sim-pod button.is-hit::before {
+    background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.10) 40%, rgba(255, 255, 255, 0));
+  }
+
+  .sim-pod button.is-hit::after {
+    border-color: rgba(255, 255, 255, 0.28);
+    box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.26);
+  }
+
+  @keyframes simPulse {
+    0% {
+      transform: translateY(0);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.10),
+        0 12px 30px rgba(0, 0, 0, 0.24);
+      border-color: rgba(255, 255, 255, 0.10);
+    }
+    45% {
+      transform: translateY(-1px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        0 14px 34px rgba(0, 0, 0, 0.26),
+        0 0 0 1px rgba(34, 197, 94, 0.18),
+        0 0 24px rgba(34, 197, 94, 0.18);
+      border-color: rgba(34, 197, 94, 0.22);
+    }
+    100% {
+      transform: translateY(0);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.10),
+        0 12px 30px rgba(0, 0, 0, 0.24);
+      border-color: rgba(255, 255, 255, 0.10);
+    }
+  }
+
+  .sim-pod-label {
+    margin-top: 14px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #b7b7b7;
+    letter-spacing: 1px;
+  }
+
+  .emoji-inline-svg {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--svg-color, #15193f);
+    line-height: 0;
+  }
+
+  .emoji-inline-svg svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+
+  .slider-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .slider-group label {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+  }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #7c5cff, #a78bff);
+    box-shadow: 0 2px 8px rgba(124, 92, 255, 0.4);
+    cursor: pointer;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+  }
+
+  .slider-value {
+    font-size: 11px;
+    color: var(--text-muted);
+    min-width: 44px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .color-picker-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .color-picker-row label {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  input[type="color"] {
+    width: 32px;
+    height: 28px;
+    border: 1px solid var(--glass-border);
+    border-radius: 6px;
+    cursor: pointer;
+    background: transparent;
+    padding: 2px;
+  }
+
+  .mode-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .mode-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .mode-card-title {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+
+  .mode-select {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 12px;
+    outline: none;
+  }
+
+  .mode-select option {
+    background: #132238;
+    color: white;
+  }
+
+  .look-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+
+  .btn-save-look {
+    background: rgba(34, 197, 94, 0.16);
+    color: #7ef0a5;
+    border: 1px solid rgba(34, 197, 94, 0.28);
+  }
+
+  .btn-save-look:hover {
+    background: rgba(34, 197, 94, 0.24);
+    box-shadow: 0 4px 16px rgba(34, 197, 94, 0.18);
+  }
+
+  .btn-save-look.is-saved {
+    background: rgba(239, 68, 68, 0.18);
+    color: #ffb3b3;
+    border-color: rgba(239, 68, 68, 0.35);
+    box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.15), 0 8px 22px rgba(239, 68, 68, 0.14);
+  }
+
+  @media (max-width: 768px) {
+    #header,
+    #led-wall,
+    #control-panel {
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+
+    #header,
+    .wall-header {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    #pods-grid,
+    .controls-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .mode-grid {
+      grid-template-columns: 1fr;
+    }
+
+    #simulator-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #canvas-wrapper {
+      gap: 6px;
+      padding: 6px;
+    }
+
+    .pod-display img {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  @media (max-width: 540px) {
+    #pods-grid,
+    .controls-grid {
+      grid-template-columns: 1fr;
+    }
+
+    #canvas-wrapper {
+      grid-template-columns: repeat(8, minmax(72px, 1fr));
+      overflow-x: auto;
+    }
+
+    #simulator-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div class="header-left">
+    <button class="btn-global btn-reset" onclick="resetAll()">Reset All</button>
+    <div class="header-title">
+      <h1>Controle do Game Quinto Andar</h1>
+    </div>
+  </div>
+  <div class="live-indicator">
+    <div class="live-dot"></div>
+    LIVE
+  </div>
+</div>
+
+<div id="led-wall">
+  <div class="wall-header">
+    <span class="wall-label">LED Wall - 8 Modules</span>
+    <span class="wall-count">Real-time preview</span>
+  </div>
+  <div id="canvas-wrapper">
+    {% for i in range(1, 9) %}
+    <div class="pod-display state-{{ pods[i] }}" id="display-{{ i }}">
+      <span class="emoji-stage" id="display-emoji-{{ i }}">{{ emojis[pods[i]] }}</span>
+      <span class="pod-label">M{{ i }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div id="control-panel">
+  <div id="pods-grid">
+    {% for i in range(1, 9) %}
+    <div class="pod-card" id="card-{{ i }}">
+      <h3>Modulo {{ i }}</h3>
+      <div class="emoji-buttons" id="emoji-buttons-{{ i }}">
+        {% for j, e in enumerate(emojis) %}
+        <button class="emoji-btn {% if pods[i] == j %}active{% endif %}"
+                id="btn-{{ i }}-{{ j }}"
+                onclick="setEmoji({{ i }}, {{ j }})">{{ e }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div id="color-controls">
+    <div class="section-label" style="margin-bottom: 16px;">Visual Controls</div>
+    <div class="controls-grid">
+      <div class="slider-group">
+        <label for="slider-scale">Emoji Scale</label>
+        <div class="slider-row">
+          <input type="range" id="slider-scale" min="0.5" max="3.0" step="0.1" value="{{ look.emoji_scale }}" oninput="updateTransform()">
+          <span class="slider-value" id="val-scale">{{ look.emoji_scale }}x</span>
+        </div>
+
+        <label for="slider-y" style="margin-top:8px;">Y Position</label>
+        <div class="slider-row">
+          <input type="range" id="slider-y" min="-100" max="100" value="{{ look.emoji_y }}" oninput="updateTransform()">
+          <span class="slider-value" id="val-y">{{ look.emoji_y }}px</span>
+        </div>
+      </div>
+
+      <div class="slider-group">
+        <label for="slider-bright">Brightness</label>
+        <div class="slider-row">
+          <input type="range" id="slider-bright" min="0" max="200" value="{{ look.brightness }}" oninput="updateFilter()">
+          <span class="slider-value" id="val-brightness">{{ look.brightness }}%</span>
+        </div>
+
+        <label for="slider-sat" style="margin-top:8px;">Saturation</label>
+        <div class="slider-row">
+          <input type="range" id="slider-sat" min="0" max="300" value="{{ look.saturation }}" oninput="updateFilter()">
+          <span class="slider-value" id="val-saturation">{{ look.saturation }}%</span>
+        </div>
+      </div>
+
+      <div class="slider-group">
+        <label for="slider-hue">Hue Rotation</label>
+        <div class="slider-row">
+          <input type="range" id="slider-hue" min="0" max="360" value="{{ look.hue }}" oninput="updateFilter()">
+          <span class="slider-value" id="val-hue">{{ look.hue }}deg</span>
+        </div>
+
+        <div class="color-picker-row">
+          <label for="start-color">Happy</label>
+          <input type="color" id="start-color" value="{{ look.happy_color }}" oninput="recalculateColors()">
+          <label for="happy-gradient-color">Happy Alt</label>
+          <input type="color" id="happy-gradient-color" value="{{ look.happy_alt_color }}" oninput="recalculateColors()">
+          <label for="end-color">Sad</label>
+          <input type="color" id="end-color" value="{{ look.sad_color }}" oninput="recalculateColors()">
+          <label for="sad-gradient-color">Sad Alt</label>
+          <input type="color" id="sad-gradient-color" value="{{ look.sad_alt_color }}" oninput="recalculateColors()">
+          <label for="svg-color">SVG</label>
+          <input type="color" id="svg-color" value="{{ look.svg_color }}" oninput="setSvgColor(this.value)">
+        </div>
+
+        <div class="mode-grid">
+          <div class="mode-card">
+            <label class="mode-card-title" for="happy-bg-mode">Happy Background</label>
+            <select id="happy-bg-mode" class="mode-select" oninput="recalculateColors()">
+              <option value="solid" {% if look.happy_mode == 'solid' %}selected{% endif %}>Solid</option>
+              <option value="gradient" {% if look.happy_mode == 'gradient' %}selected{% endif %}>Gradient</option>
+            </select>
+          </div>
+          <div class="mode-card">
+            <label class="mode-card-title" for="sad-bg-mode">Sad Background</label>
+            <select id="sad-bg-mode" class="mode-select" oninput="recalculateColors()">
+              <option value="solid" {% if look.sad_mode == 'solid' %}selected{% endif %}>Solid</option>
+              <option value="gradient" {% if look.sad_mode == 'gradient' %}selected{% endif %}>Gradient</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="look-actions">
+          <button class="btn-global btn-save-look" type="button" onclick="saveLook()">Save Look</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="simulator-controls">
+    <div class="simulator-header">
+      <div class="section-label" style="margin-bottom: 0;">Simulator</div>
+    </div>
+    <div id="simulator-grid">
+      {% for i in range(1, 9) %}
+      <div class="sim-pod" id="sim-pod-{{ i }}">
+        <button type="button" onclick="pressSimulatorButton({{ i }})">APERTE</button>
+        <div class="sim-pod-label">M{{ i }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<script>
+  const socket = io();
+  const EMOJIS = ['😁', '😊', '😐', '😟', '😭'];
+  const SVG_PATHS = [
+    '/static/uploads/emoji_0.svg',
+    '/static/uploads/emoji_1.svg',
+    '/static/uploads/emoji_2.svg',
+    '/static/uploads/emoji_3.svg',
+    '/static/uploads/emoji_4.svg'
+  ];
+  const SAVED_LOOK = {{ look | tojson }};
+  const SAVED_LOOK_META = {{ look_meta | tojson }};
+
+  let customEmojiUrls = {};
+  let emojiStyle = 'svg';
+  let simulatorLocks = {};
+  const emojiMarkupCache = new Map();
+
+  function isSvgSource(url) {
+    return typeof url === 'string' && url.toLowerCase().split('?')[0].endsWith('.svg');
+  }
+
+  function getEmojiHTML(state, size) {
+    var sizes = { wall: '56px', card: '48px', btn: '22px' };
+    var px = sizes[size] || size || '48px';
+    var source = customEmojiUrls && customEmojiUrls[state] ? customEmojiUrls[state] : SVG_PATHS[state];
+    var cacheKey = source + '|' + size;
+
+    if (!isSvgSource(source)) {
+      return Promise.resolve('<img src="' + source + '" style="width:' + px + ';height:' + px + ';object-fit:contain;" />');
+    }
+
+    if (emojiMarkupCache.has(cacheKey)) {
+      return emojiMarkupCache.get(cacheKey);
+    }
+
+    var markupPromise = fetch(source)
+      .then(function(response) { return response.text(); })
+      .then(function(svgText) {
+        var cleanSvg = svgText
+          .replace(/<\?xml[^>]*>/g, '')
+          .replace(/<!DOCTYPE[^>]*>/g, '')
+          .trim();
+        if (size === 'card') {
+          return cleanSvg.replace(
+            /<svg([^>]*)>/i,
+            '<svg$1 width="' + px + '" height="' + px + '" style="display:block;width:' + px + ';height:' + px + ';">'
+          );
+        }
+        return '<span class="emoji-inline-svg" style="width:' + px + ';height:' + px + ';">' + cleanSvg + '</span>';
+      })
+      .catch(function() {
+        return '<img src="' + source + '" style="width:' + px + ';height:' + px + ';object-fit:contain;" />';
+      });
+
+    emojiMarkupCache.set(cacheKey, markupPromise);
+    return markupPromise;
+  }
+
+  function renderEmojiButtons(podId, activeState) {
+    var container = document.getElementById('emoji-buttons-' + podId);
+    var html = '';
+    for (var j = 0; j < 5; j++) {
+      var active = j === activeState ? ' active' : '';
+      html += '<button class="emoji-btn' + active + '" id="btn-' + podId + '-' + j + '" onclick="setEmoji(' + podId + ', ' + j + ')"></button>';
+    }
+    container.innerHTML = html;
+
+    for (var k = 0; k < 5; k++) {
+      (function(index) {
+        getEmojiHTML(index, 'btn').then(function(markup) {
+          var btn = document.getElementById('btn-' + podId + '-' + index);
+          if (btn) {
+            btn.innerHTML = markup;
+          }
+        });
+      })(k);
+    }
+  }
+
+  fetch('/custom_emojis').then(function(r) { return r.json(); }).then(function(urls) {
+    customEmojiUrls = urls;
+    return fetch('/state');
+  }).then(function(r) {
+    return r.json();
+  }).then(function(st) {
+    for (var i = 1; i <= 8; i++) {
+      updatePod(i, st.pods[i]);
+      renderEmojiButtons(i, st.pods[i]);
+    }
+  });
+
+  socket.on('state_update', function(data) {
+    updatePod(data.pod_id, data.state);
+  });
+
+  socket.on('look_update', function(look) {
+    applySavedLook(look.look || look, look.meta || {});
+  });
+
+  socket.on('full_reset', function() {
+    for (var i = 1; i <= 8; i++) {
+      updatePod(i, 0);
+    }
+  });
+
+  function hexToRgb(hex) {
+    var result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    return result ? {
+      r: parseInt(result[1], 16),
+      g: parseInt(result[2], 16),
+      b: parseInt(result[3], 16)
+    } : null;
+  }
+
+  function lerpColor(c1, c2, state) {
+    var factor = state / 4.0;
+    return mixColors(c1, c2, factor);
+  }
+
+  function mixColors(c1, c2, factor) {
+    var r1 = hexToRgb(c1);
+    var r2 = hexToRgb(c2);
+    var r = Math.round(r1.r + factor * (r2.r - r1.r));
+    var g = Math.round(r1.g + factor * (r2.g - r1.g));
+    var b = Math.round(r1.b + factor * (r2.b - r1.b));
+    return 'rgb(' + r + ', ' + g + ', ' + b + ')';
+  }
+
+  function getBackgroundConfig() {
+    var happyPrimary = document.getElementById('start-color').value;
+    var happySecondary = document.getElementById('happy-gradient-color').value;
+    var sadPrimary = document.getElementById('end-color').value;
+    var sadSecondary = document.getElementById('sad-gradient-color').value;
+    var happyMode = document.getElementById('happy-bg-mode').value;
+    var sadMode = document.getElementById('sad-bg-mode').value;
+
+    return {
+      happyPrimary: happyPrimary,
+      happySecondary: happyMode === 'gradient' ? happySecondary : happyPrimary,
+      sadPrimary: sadPrimary,
+      sadSecondary: sadMode === 'gradient' ? sadSecondary : sadPrimary
+    };
+  }
+
+  function setSvgColor(color) {
+    document.documentElement.style.setProperty('--svg-color', color);
+  }
+
+  function pickLookValue(value, fallback) {
+    return value !== undefined && value !== null ? value : fallback;
+  }
+
+  function readCurrentLook() {
+    return {
+      happy_color: document.getElementById('start-color').value,
+      happy_alt_color: document.getElementById('happy-gradient-color').value,
+      sad_color: document.getElementById('end-color').value,
+      sad_alt_color: document.getElementById('sad-gradient-color').value,
+      svg_color: document.getElementById('svg-color').value,
+      happy_mode: document.getElementById('happy-bg-mode').value,
+      sad_mode: document.getElementById('sad-bg-mode').value,
+      emoji_scale: document.getElementById('slider-scale').value,
+      emoji_y: document.getElementById('slider-y').value,
+      brightness: document.getElementById('slider-bright').value,
+      saturation: document.getElementById('slider-sat').value,
+      hue: document.getElementById('slider-hue').value
+    };
+  }
+
+  function applySavedLook(look) {
+    if (!look) {
+      return;
+    }
+
+    document.getElementById('start-color').value = pickLookValue(look.happy_color, SAVED_LOOK.happy_color);
+    document.getElementById('happy-gradient-color').value = pickLookValue(look.happy_alt_color, SAVED_LOOK.happy_alt_color);
+    document.getElementById('end-color').value = pickLookValue(look.sad_color, SAVED_LOOK.sad_color);
+    document.getElementById('sad-gradient-color').value = pickLookValue(look.sad_alt_color, SAVED_LOOK.sad_alt_color);
+    document.getElementById('svg-color').value = pickLookValue(look.svg_color, SAVED_LOOK.svg_color);
+    document.getElementById('happy-bg-mode').value = pickLookValue(look.happy_mode, SAVED_LOOK.happy_mode);
+    document.getElementById('sad-bg-mode').value = pickLookValue(look.sad_mode, SAVED_LOOK.sad_mode);
+    setSvgColor(document.getElementById('svg-color').value);
+    document.getElementById('slider-scale').value = pickLookValue(look.emoji_scale, SAVED_LOOK.emoji_scale);
+    document.getElementById('slider-y').value = pickLookValue(look.emoji_y, SAVED_LOOK.emoji_y);
+    document.getElementById('slider-bright').value = pickLookValue(look.brightness, SAVED_LOOK.brightness);
+    document.getElementById('slider-sat').value = pickLookValue(look.saturation, SAVED_LOOK.saturation);
+    document.getElementById('slider-hue').value = pickLookValue(look.hue, SAVED_LOOK.hue);
+    updateTransform();
+    updateFilter();
+    recalculateColors();
+  }
+
+  function pulseSaveButton(button) {
+    if (!button) {
+      return;
+    }
+    button.classList.add('is-saved');
+    button.dataset.originalLabel = button.dataset.originalLabel || button.textContent;
+    button.textContent = 'Salvo';
+    setTimeout(function() {
+      button.classList.remove('is-saved');
+      button.textContent = button.dataset.originalLabel || 'Save Look';
+    }, 1100);
+  }
+
+  function getStateBackground(state) {
+    var config = getBackgroundConfig();
+    var factor = state / 4.0;
+    var primary = mixColors(config.happyPrimary, config.sadPrimary, factor);
+    var secondary = mixColors(config.happySecondary, config.sadSecondary, factor);
+
+    if (primary === secondary) {
+      return primary;
+    }
+
+    return 'linear-gradient(145deg, ' + primary + ', ' + secondary + ')';
+  }
+
+  function applyPodBackground(podId, state) {
+    var display = document.getElementById('display-' + podId);
+    if (!display) {
+      return;
+    }
+    display.style.background = getStateBackground(state);
+  }
+
+  function recalculateColors() {
+    for (var i = 1; i <= 8; i++) {
+      var activeState = 0;
+      for (var j = 0; j < 5; j++) {
+        if (document.getElementById('btn-' + i + '-' + j).classList.contains('active')) {
+          activeState = j;
+          break;
+        }
+      }
+      applyPodBackground(i, activeState);
+    }
+  }
+
+  function saveLook() {
+    var button = document.querySelector('.btn-save-look');
+    fetch('/save_look', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(readCurrentLook())
+    }).then(function(response) {
+      return response.json();
+    }).then(function(payload) {
+      applySavedLook(payload.look || payload, payload.meta || {});
+      pulseSaveButton(button);
+    }).catch(function(error) {
+      console.error('Error saving look:', error);
+      if (button) {
+        button.classList.add('is-saved');
+        button.textContent = 'Erro';
+        setTimeout(function() {
+          button.classList.remove('is-saved');
+          button.textContent = button.dataset.originalLabel || 'Save Look';
+        }, 1400);
+      }
+    });
+  }
+
+  function updatePod(podId, state) {
+    var display = document.getElementById('display-' + podId);
+
+    display.className = 'pod-display state-' + state;
+    applyPodBackground(podId, state);
+
+    var spanEl = document.getElementById('display-emoji-' + podId);
+    getEmojiHTML(state, 'wall').then(function(markup) {
+      if (document.getElementById('display-emoji-' + podId) === spanEl) {
+        spanEl.innerHTML = markup;
+      }
+    });
+
+    for (var j = 0; j < 5; j++) {
+      var btn = document.getElementById('btn-' + podId + '-' + j);
+      if (btn) {
+        btn.classList.toggle('active', j === state);
+      }
+    }
+  }
+
+  function setEmoji(podId, state) {
+    fetch('/override', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pod_id: podId, state: state })
+    });
+  }
+
+  function pressSimulatorButton(podId) {
+    var now = Date.now();
+    if (simulatorLocks[podId] && now - simulatorLocks[podId] < 300) {
+      return;
+    }
+    simulatorLocks[podId] = now;
+
+    var pod = document.getElementById('sim-pod-' + podId);
+    var button = pod ? pod.querySelector('button') : null;
+    if (pod) {
+      pod.classList.remove('flash');
+      void pod.offsetWidth;
+      pod.classList.add('flash');
+    }
+    if (button) {
+      button.classList.remove('is-hit');
+      void button.offsetWidth;
+      button.classList.add('is-hit');
+      setTimeout(function() {
+        button.classList.remove('is-hit');
+      }, 260);
+    }
+
+    fetch('/button_press', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pod_id: podId })
+    }).catch(function(error) {
+      console.error('Error sending button press:', error);
+    });
+
+    setTimeout(function() {
+      if (simulatorLocks[podId] && Date.now() - simulatorLocks[podId] >= 300) {
+        delete simulatorLocks[podId];
+      }
+    }, 320);
+  }
+
+  function resetAll() {
+    fetch('/reset', { method: 'POST' });
+  }
+
+  applySavedLook(SAVED_LOOK, SAVED_LOOK_META);
+  function updateTransform() {
+    var scale = document.getElementById('slider-scale').value;
+    var y = document.getElementById('slider-y').value;
+    document.getElementById('val-scale').textContent = scale + 'x';
+    document.getElementById('val-y').textContent = y + 'px';
+    var stages = document.querySelectorAll('.emoji-stage');
+    stages.forEach(function(stage) {
+      stage.style.setProperty('--emoji-scale', scale);
+      stage.style.setProperty('--emoji-y', y + 'px');
+    });
+  }
+
+  function updateFilter() {
+    var brightness = document.getElementById('slider-bright').value;
+    var saturation = document.getElementById('slider-sat').value;
+    var hue = document.getElementById('slider-hue').value;
+
+    document.getElementById('val-brightness').textContent = brightness + '%';
+    document.getElementById('val-saturation').textContent = saturation + '%';
+    document.getElementById('val-hue').textContent = hue + 'deg';
+
+    document.getElementById('canvas-wrapper').style.filter =
+      'brightness(' + brightness + '%) saturate(' + saturation + '%) hue-rotate(' + hue + 'deg)';
+  }
+</script>
+
+<footer style="padding: 18px 36px 26px; text-align: center; color: rgba(255,255,255,0.28); font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">
+  Criado pelo Maluf
+</footer>
+</body>
+</html>

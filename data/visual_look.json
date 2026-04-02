@@ -1,0 +1,24 @@
+{
+  "look": {
+    "brightness": "100",
+    "emoji_scale": "1.4",
+    "emoji_y": "-51",
+    "happy_alt_color": "#6be38f",
+    "happy_color": "#27ae60",
+    "happy_mode": "solid",
+    "hue": "0",
+    "sad_alt_color": "#ff8a7f",
+    "sad_color": "#e74c3c",
+    "sad_mode": "solid",
+    "saturation": "100",
+    "svg_color": "#15193f"
+  },
+  "meta": {
+    "last_saved_fields": [
+      "emoji_scale",
+      "emoji_y"
+    ],
+    "updated_at": "2026-04-02T03:56:13+00:00",
+    "updated_by": "127.0.0.1"
+  }
+}

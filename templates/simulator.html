@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador ESP32</title>
+<style>
+  body {
+    background: #0a0a0a;
+    font-family: sans-serif;
+    color: white;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px;
+  }
+  h1 {
+    margin-bottom: 10px;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+  .subtitle {
+    margin-bottom: 40px;
+    color: #555;
+    font-size: 14px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 30px;
+    max-width: 900px;
+    width: 100%;
+  }
+  .btn-pod {
+    background: #e74c3c;
+    border: none;
+    border-radius: 50%;
+    width: 120px;
+    height: 120px;
+    font-size: 24px;
+    font-weight: bold;
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 10px #c0392b, 0 15px 25px rgba(0,0,0,0.5);
+    transition: all 0.1s;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0 auto;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .btn-pod:active {
+    box-shadow: 0 2px #c0392b, 0 5px 10px rgba(0,0,0,0.5);
+    transform: translateY(8px);
+    background: #ff5252;
+  }
+  .pod-container {
+    text-align: center;
+    background: #1a1a1a;
+    padding: 30px 20px;
+    border-radius: 12px;
+    border: 1px solid #2a2a2a;
+  }
+  .pod-label {
+    margin-top: 25px;
+    font-size: 16px;
+    color: #aaa;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+  
+  /* Flash animation when receiving click */
+  .flash {
+    animation: simpleFlash 0.3s ease-out;
+  }
+  @keyframes simpleFlash {
+    0% { background: #333; }
+    100% { background: #1a1a1a; }
+  }
+</style>
+</head>
+<body>
+
+<div class="grid">
+  <!-- Gerar 8 botões -->
+  <script>
+    for (let i = 1; i <= 8; i++) {
+      document.write(`
+        <div class="pod-container" id="container-${i}">
+          <button class="btn-pod" onclick="pressButton(${i})">APERTE</button>
+          <div class="pod-label">MÓDULO ${i}</div>
+        </div>
+      `);
+    }
+  </script>
+</div>
+
+<script>
+  function pressButton(podId) {
+    const container = document.getElementById('container-' + podId);
+    container.classList.remove('flash');
+    // trigger reflow
+    void container.offsetWidth;
+    container.classList.add('flash');
+
+    fetch('/button_press', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({pod_id: podId})
+    })
+    .catch(error => {
+      console.error('Error sending button press:', error);
+    });
+  }
+</script>
+
+</body>
+</html>
